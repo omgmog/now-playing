@@ -1,0 +1,12 @@
+{
+  "name": "now-playing",
+  "private": true,
+  "type": "module",
+  "description": "Serves what you're playing on Spotify as JSON, for a /now page.",
+  "engines": { "node": ">=20.6" },
+  "scripts": {
+    "auth": "node --env-file=.env auth.mjs",
+    "start": "node --env-file=.env server.mjs",
+    "test": "node test.mjs"
+  }
+}
