@@ -136,7 +136,7 @@ All optional, set in `.env`:
 | --- | --- | --- |
 | `PORT` | `8787` | |
 | `HOST` | `127.0.0.1` | Leave on localhost behind a web server |
-| `POLL_SECONDS` | `60` | How often it asks Spotify |
+| `POLL_SECONDS` | `120` | How often it asks Spotify what's playing. It only asks for recent plays when the track changes |
 | `PREVIOUS` | `2` | How many earlier tracks to include |
 | `ALLOW_ORIGIN` | `*` | Value of `Access-Control-Allow-Origin` |
 | `DATA_DIR` | `./data` | Where it keeps `state.json` |

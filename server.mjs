@@ -12,7 +12,7 @@ const CLIENT_SECRET = need("SPOTIFY_CLIENT_SECRET");
 const ENV_TOKEN = need("SPOTIFY_REFRESH_TOKEN");
 const PORT = +env.PORT || 8787;
 const HOST = env.HOST || "127.0.0.1";
-const POLL_MS = (+env.POLL_SECONDS || 60) * 1000;
+const POLL_MS = (+env.POLL_SECONDS || 120) * 1000;
 const PREVIOUS = env.PREVIOUS ? +env.PREVIOUS : 2;
 const ALLOW_ORIGIN = env.ALLOW_ORIGIN || "*";
 const DATA_DIR = env.DATA_DIR || "./data";
@@ -64,22 +64,30 @@ async function spotify(p) {
   });
   if (res.status === 204) return null; // nothing playing
   if (res.status === 429) {
-    pausedUntil = Date.now() + (+res.headers.get("retry-after") || 30) * 1000;
-    throw new Error("rate limited, backing off");
+    const wait = +res.headers.get("retry-after") || 30;
+    pausedUntil = Date.now() + wait * 1000;
+    throw new Error(`rate limited, backing off ${wait}s (until ${new Date(pausedUntil).toISOString()})`);
   }
   if (res.status === 401) access = null; // get a fresh token next time
   if (!res.ok) throw new Error(`${p} returned ${res.status}`);
   return res.json();
 }
 
+let seenId; // track id from the last poll; undefined until the first one
+
 async function poll() {
   if (Date.now() < pausedUntil) return;
   try {
     const current = await spotify("/me/player/currently-playing");
-    const recent = await spotify("/me/player/recently-played?limit=50");
     const playing = current?.is_playing && current.currently_playing_type === "track" && current.item;
+    const id = playing ? current.item.id : null;
+    // Plays only show up in recently-played once they finish, so only ask for it when the current track changes.
+    if (id !== seenId) {
+      const recent = await spotify("/me/player/recently-played?limit=50");
+      state.plays = (recent?.items ?? []).map((i) => fromTrack(i.track, Math.floor(Date.parse(i.played_at) / 1000)));
+    }
+    seenId = id;
     state.now = playing ? fromTrack(current.item) : null;
-    state.plays = (recent?.items ?? []).map((i) => fromTrack(i.track, Math.floor(Date.parse(i.played_at) / 1000)));
     state.updated_at = new Date().toISOString();
     save();
   } catch (e) {
